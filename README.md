@@ -1,222 +1,241 @@
-# **Panini World Cup 2026 Digital Collection** 🏆⚽
+# Panini World Cup 2026 Digital Collection 🏆⚽
 
-[![My Skills](https://skillicons.dev/icons?i=py,docker,spring,elasticsearch,git,github,postgres,postman,angular,bootstrap,css,html,idea,npm)](https://skillicons.dev)
+[![Angular](https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white)](https://angular.dev/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![Python](https://img.shields.io/badge/Python-FastAPI-3776AB?logo=python&logoColor=white)](https://python.org/)
+[![Kafka](https://img.shields.io/badge/Kafka-Streaming-231F20?logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
 
+[![My Skills](https://skillicons.dev/icons?i=angular,ts,java,spring,python,fastapi,postgres,mongodb,elasticsearch,kafka,docker,keycloak,git,github)](https://skillicons.dev)
 
-A **full-stack digital collection platform** for the **2026 FIFA World Cup**, combining **Angular UI**, **Spring Boot backend**, **Kafka event streaming**, and **PostgreSQL analytics** to manage, trade, and analyze digital stickers.
-
----
-
-## ✨ **Features**
-
-✅ **Sticker Collection Management**
-- Track and own digital stickers from all 2026 World Cup teams
-- Own logos, players, and team stickers
-
-✅ **Trade & Exchange System**
-- **AI-powered trade recommendations** based on collection gaps
-- **Fairness scoring** to ensure balanced trades
-- **Duplicate sticker marketplace** for trading extras
-
-✅ **Analytics & Insights**
-- **Nation-wise completion stats** (how close you are to completing a country)
-- **Group & continent analytics** (how many stickers you have from each group)
-- **Most common nationalities** in your collection
-
-✅ **Social Networking**
-- **Connect with friends** to share collections
-- **Send & receive trade requests**
-- **View trade history**
-
-✅ **Real-Time Updates**
-- **Kafka-based event streaming** for instant analytics updates
-- **Dockerized microservices** for scalability
+A multi-service digital sticker collection and trading platform inspired by the 2026 World Cup. The repository combines an Angular collection UI, multiple Spring Boot services, Python recommendation and analytics applications, Kafka event streaming and PostgreSQL infrastructure.
 
 ---
 
-## 🛠️ **Tech Stack**
+## ✨ Platform Features
 
-| **Category**       | **Technologies Used**                                                                 |
-|--------------------|--------------------------------------------------------------------------------------|
-| **Frontend**       | Angular 21.2.5, TypeScript, Bootstrap 5.3.8, Chart.js, Keycloak (Auth)               |
-| **Backend**        | Spring Boot 4.0.6, Spring Data JPA, Spring Kafka, Spring Security, MongoDB          |
-| **Database**       | PostgreSQL 16 (for stickers & ownership), MongoDB (for user relations)               |
-| **Event Streaming**| Apache Kafka 7.6.1 (for analytics & trade recommendations)                          |
-| **Data Processing**| Python (Pandas, NumPy, Matplotlib), SQLAlchemy, Kafka Producer/Consumer             |
-| **DevOps**         | Docker, Docker Compose, Git, GitHub Actions (CI/CD)                                  |
-| **Testing**        | Vitest (Unit Tests), JUnit (Backend Tests)                                           |
+- **Digital collection management:** view sticker collections and ownership data.
+- **Collection analytics:** calculate nation, group and continent completion statistics.
+- **Trade assistance:** compare two users' collections and suggest possible exchanges.
+- **Trade request generation:** generate trade suggestions for a user.
+- **Team generation:** process owned-player events and expose team-generation routes.
+- **Tournament AI workflow:** Kafka consumer service for tournament-related requests.
+- **Team management and tournament services:** independent Spring Boot applications.
+- **Authentication integration:** Keycloak-compatible JWT resource-server dependencies in the backend modules.
+- **Analytics refresh events:** Python consumers process refresh requests and publish updated statistics.
+
+## 🧠 Python AI / Analytics Services
+
+| Project | Responsibility | Main technologies |
+|---|---|---|
+| `panini-team-generator` | FastAPI team-generation API; creates Elasticsearch indices and starts a Kafka consumer for owned-player events. | FastAPI, Kafka Python client, Elasticsearch |
+| `panini-tournament-ai` | FastAPI process that starts a Kafka consumer for tournament AI requests. | FastAPI, Kafka Python client |
+| `panini-wc-analysis` | Consumes `stickers-refresh-topic`, calculates nation/group/continent statistics and publishes results. | pandas, NumPy, Matplotlib, PostgreSQL, SQLAlchemy, Kafka |
+| `panini-wc-recommend` | FastAPI sticker recommendation and trade-request endpoints backed by PostgreSQL. | FastAPI, SQLAlchemy, PostgreSQL, NumPy, SciPy |
+
+### Recommendation endpoints
+
+The recommendation service currently exposes:
+
+- `GET /recommendations?user1=...&user2=...` — compare two users and generate sticker recommendations.
+- `GET /trade-request?email=...` — generate a trade-request proposal for a user.
+
+### Analytics event flow
+
+The analytics worker listens to `stickers-refresh-topic`. A refresh message identifies the user whose collection changed; the worker recalculates:
+
+1. Nation-level completion.
+2. Group-level completion.
+3. Continent-level completion.
+
+The current worker uses the host Kafka listener `localhost:29092`. Configure it to match the Compose network if you run it inside a container.
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart TD
+  Collector[Collector / User] --> UI[Angular 21 UI]
+  UI --> Backend[Panini Spring Boot backend]
+  UI --> Team[Team Management service]
+  UI --> Tournaments[Tournament service]
+
+  Backend --> PG[(PostgreSQL)]
+  Backend --> Mongo[(MongoDB dependency)]
+  Backend <--> Kafka[(Kafka)]
+  Team --> Mongo
+  Team <--> Kafka
+  Tournaments --> PG
+  Tournaments <--> Kafka
+
+  subgraph Python[Python services]
+    TeamGen[Team Generator]
+    TournamentAI[Tournament AI]
+    Analysis[Collection Analytics]
+    Recommend[Sticker Recommendations]
+  end
+  TeamGen <--> Kafka
+  TournamentAI <--> Kafka
+  Analysis <--> Kafka
+  Recommend --> PG
+```
+
+This diagram summarizes the checked-in application boundaries and declared dependencies. Not every backend module is started by the infrastructure Compose file.
+
+## 🧩 Java Services
+
+| Module | Framework / Java | Declared responsibilities and integrations |
+|---|---|---|
+| `panini-wc-backend` | Spring Boot 4.0.6, Java 21 | Main application; JPA/PostgreSQL, MongoDB, Kafka/Kafka Streams, Elasticsearch and OAuth2 resource-server security dependencies |
+| `panini-team-management` | Spring Boot 4.1.0, Java 21 | Team management; MongoDB, Kafka, Actuator, validation and Spring Security / OAuth2 resource-server dependencies |
+| `paninitorunaments` | Spring Boot 4.1.0, Java 21 | Tournament application; PostgreSQL, MongoDB, Kafka/Kafka Streams and Actuator |
+
+Each Maven application has its own `pom.xml` and Maven wrapper. Run and build each module from its own directory.
+
+## 🎨 Angular Frontend
+
+The frontend lives in `panini-wc-ui/` and uses:
+
+- Angular 21.2 and TypeScript 5.9
+- Bootstrap 5.3
+- Chart.js
+- Keycloak Angular and keycloak-js
+- RxJS
+- Vitest and jsdom test tooling
+- Prettier
+
+Run it with:
+
+```bash
+cd panini-wc-ui
+npm ci
+npm start
+```
+
+The development server normally runs at [http://localhost:4200](http://localhost:4200).
+
+## 🗄️ Infrastructure
+
+The Compose file is `panini-wc-env/docker-compose.yml`.
+
+| Component | Host port | Purpose |
+|---|---:|---|
+| PostgreSQL 16 | 5445 | Relational collection data |
+| pgAdmin | 5091 | PostgreSQL administration |
+| Kafka | 29092 | Host listener |
+| Zookeeper | internal 2181 | Kafka coordination |
+| Kafka UI | 8086 | Topic / consumer inspection |
+
+Start the infrastructure:
+
+```bash
+docker compose -f panini-wc-env/docker-compose.yml up -d
+docker compose -f panini-wc-env/docker-compose.yml ps
+```
+
+**Important:** this Compose file currently defines PostgreSQL, pgAdmin, Zookeeper, Kafka and Kafka UI. Although some Java POMs declare MongoDB and Elasticsearch dependencies, MongoDB and Elasticsearch containers are not defined in this Compose file. Provide those services separately when running modules that require them.
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Java 21 and Maven
+- Node.js and npm
+- Python 3.11+ (check each project's requirements)
+- Docker Desktop / Docker Engine with Compose
+- PostgreSQL, Kafka, and any additional MongoDB / Elasticsearch services required by the selected module
+
+### Start infrastructure
+
+```bash
+git clone https://github.com/kerfaiyass54/panini-wc-26-digital.git
+cd panini-wc-26-digital
+docker compose -f panini-wc-env/docker-compose.yml up -d
+```
+
+### Run a Java application
+
+For example:
+
+```bash
+cd panini-wc-backend
+./mvnw spring-boot:run
+```
+
+Run the other modules from `panini-team-management` and `paninitorunaments` in their respective directories.
+
+Build/test:
+
+```bash
+./mvnw clean verify
+```
+
+### Run Python applications
+
+Create one virtual environment per Python project:
+
+```bash
+cd panini-wc-analysis
+python -m venv .venv
+# activate the environment
+pip install -r requirements.txt
+python app.py
+```
+
+Other entry points:
+
+- `panini-team-generator`: `uvicorn app.main:app --reload`
+- `panini-tournament-ai`: `uvicorn app.main:app --reload`
+- `panini-wc-recommend`: `uvicorn app.main:app --reload`
+
+Configure PostgreSQL, Kafka, Elasticsearch and CORS values as required by each service.
+
+### Run the Angular UI
+
+```bash
+cd panini-wc-ui
+npm ci
+npm start
+```
+
+## ⚙️ Configuration & Security
+
+- Use local environment variables for database, Kafka, Elasticsearch and Keycloak settings.
+- Replace development credentials before sharing or deploying any environment.
+- Restrict CORS to the deployed frontend origin.
+- Secure Kafka, PostgreSQL, MongoDB and Elasticsearch for non-local environments.
+- Validate collection ownership on all trade and recommendation requests.
+- Treat generated trades as suggestions; verify sticker ownership and trade eligibility in the authoritative backend before executing a trade.
+- Keep API keys, passwords, user data and dataset files out of source control.
+
+## 🧪 Testing & Quality
+
+- Java modules: `./mvnw test` or `./mvnw clean verify`.
+- Angular: `npm test` and `npm run build` in `panini-wc-ui`.
+- Python: install requirements and validate each API/consumer against the expected Kafka topics.
+- Test collection analytics with known sample collections and verify the resulting counts before publishing them.
+
+## 📁 Repository Structure
+
+```text
+panini-wc-26-digital/
+├── panini-wc-ui/                 # Angular collection UI
+├── panini-wc-backend/            # Main Spring Boot API
+├── panini-team-management/       # Team management service
+├── paninitorunaments/            # Tournament service
+├── panini-team-generator/        # Python team generation
+├── panini-tournament-ai/         # Python tournament consumer
+├── panini-wc-analysis/           # Kafka-driven collection analytics
+├── panini-wc-recommend/         # Sticker / trade recommendations
+└── panini-wc-env/                # Docker Compose infrastructure
+```
+
+## 🤝 Contributing
+
+1. Create a feature branch scoped to the relevant service.
+2. Keep the Java, Angular and Python applications independently maintainable.
+3. Document Kafka topics and message payload changes.
+4. Add tests for ownership, recommendation logic and analytics calculations.
+5. Update this README when a service, port or infrastructure dependency changes.
 
 ---
 
-## 📦 **Installation**
-
-### **Prerequisites**
-- **Node.js** (v18+) & **npm/yarn** (for Angular frontend)
-- **Python** (3.11+) & **pip** (for analytics service)
-- **Java JDK 21** (for Spring Boot backend)
-- **Docker** & **Docker Compose** (for containerized setup)
-- **PostgreSQL** (local or via Docker)
-- **MongoDB** (local or via Docker)
-
----
-
-### **Quick Start (Dockerized Setup)**
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/kerfaiyass54/panini-wc-26-digital.git
-   cd panini-wc-26-digital
-   ```
-
-2. **Set up environment variables**
-   Create a `.env` file in the root directory with:
-   ```env
-   POSTGRES_USER=admin
-   POSTGRES_PASSWORD=secret
-   POSTGRES_DB=appdb
-   PGADMIN_EMAIL=admin@admin.com
-   PGADMIN_PASSWORD=secret
-   KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-   ```
-
-3. **Start the services with Docker Compose**
-   ```bash
-   docker-compose -f panini-wc-env/docker-compose.yml up -d
-   ```
-   This will:
-   - Spin up **PostgreSQL**, **pgAdmin**, **Kafka**, **Zookeeper**, and **MongoDB**
-   - Initialize the database with stickers and tables
-
-4. **Build & run the backend (Spring Boot)**
-   ```bash
-   cd panini-wc-backend
-   ./mvnw spring-boot:run
-   ```
-   (Ensure the database is running before starting the backend.)
-
-5. **Set up the analytics service (Python)**
-   ```bash
-   cd panini-wc-analysis
-   pip install -r requirements.txt
-   python app.py
-   ```
-
-6. **Build & run the Angular frontend**
-   ```bash
-   cd panini-wc-ui
-   npm install
-   ng serve
-   ```
-   Open `http://localhost:4200` in your browser.
-
----
-
-### **Alternative: Local Setup (Without Docker)**
-
-#### **Backend (Spring Boot)**
-1. Import the project into **IntelliJ IDEA** or **VS Code**.
-2. Configure **PostgreSQL** connection in `application.properties`.
-3. Run the Spring Boot app:
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-
-#### **Frontend (Angular)**
-1. Navigate to `panini-wc-ui` and run:
-   ```bash
-   npm install
-   ng serve
-   ```
-
-#### **Analytics (Python)**
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. Run the Kafka consumer:
-   ```bash
-   python app.py
-   ```
-
-
-
-## 🔧 **Configuration**
-
-### **Environment Variables**
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `POSTGRES_USER` | PostgreSQL username | `admin` |
-| `POSTGRES_PASSWORD` | PostgreSQL password | `secret` |
-| `POSTGRES_DB` | Database name | `appdb` |
-| `KAFKA_BOOTSTRAP_SERVERS` | Kafka broker address | `kafka:9092` |
-| `DB_USER` | MongoDB username (backend) | `admin` |
-| `DB_PASSWORD` | MongoDB password (backend) | `secret` |
-
-### **Database Initialization**
-1. Run the SQL scripts in `panini-wc-backend/databases/init/` to:
-   - Create tables (`tables.sql`)
-   - Insert stickers (`stickers.sql`)
-   - Set up indexes (`indexes.sql`)
-
-2. The **Docker Compose** setup automatically initializes the database.
-
----
-
-## 🤝 **Contributing**
-
-We welcome contributions! Here’s how you can help:
-
-### **1. Development Setup**
-1. Fork the repository.
-2. Clone your fork:
-   ```bash
-   git clone https://github.com/your-username/panini-wc-26-digital.git
-   ```
-3. Install dependencies:
-   ```bash
-   # Backend
-   cd panini-wc-backend
-   ./mvnw install
-
-   # Frontend
-   cd panini-wc-ui
-   npm install
-
-   # Analytics
-   cd panini-wc-analysis
-   pip install -r requirements.txt
-   ```
-
-### **2. Code Style Guidelines**
-- **TypeScript/JavaScript**: Use **ESLint** (Angular CLI enforces this).
-- **Python**: Follow **PEP 8** guidelines.
-- **SQL**: Use **PostgreSQL best practices** (indexes, transactions).
-- **Docker**: Keep `Dockerfile`s minimal and optimized.
-
-### **3. Pull Request Process**
-1. Create a **feature branch**:
-   ```bash
-   git checkout -b feature/your-feature
-   ```
-2. Commit changes with a **clear message**:
-   ```bash
-   git commit -m "feat: add trade recommendation API"
-   ```
-3. Push to your fork and open a **Pull Request** to `main`.
-
-### **4. Testing**
-- **Backend**: Use **JUnit** for unit tests.
-- **Frontend**: Use **Vitest** for unit tests.
-- **Analytics**: Test Kafka consumers manually.
-
-
-## 🚀 **Get Started Today!**
-
-🔥 **Star this repo** if you found it useful!
-💬 **Share your feedback** in the discussions.
-🛠️ **Contribute** by fixing bugs or adding features.
-
-Let’s make the **2026 World Cup digital collection** the best it can be! ⚽🏆
-
----
-**Happy coding!** 🚀
+**Collect, analyze and trade your way through the 2026 World Cup.**
